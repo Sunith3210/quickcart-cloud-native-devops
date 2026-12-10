@@ -1,8 +1,8 @@
 <div align="center">
 
-# QuickCart Â· Beyond Ordinary
+# QuickCart · Beyond Ordinary
 
-**Premium technology storefront Â· Cloud-native delivery with Azure DevOps**
+**Premium technology storefront · Cloud-native delivery with Azure DevOps**
 
 Enhanced and maintained by [Sunith3210](https://github.com/Sunith3210).
 
@@ -15,7 +15,7 @@ A modern Flask shopping demo with illustrated products, automated tests, an offl
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-AKS-326CE5?logo=kubernetes&logoColor=white)
 ![Tests](https://img.shields.io/badge/Local_tests-9%2F9_passed-16803C)
 
-[Architecture](#architecture) Â· [Run locally](#run-locally) Â· [Docker](#docker-offline-dependency-build) Â· [Azure setup](#azure-devops-and-aks-setup) Â· [Validation](#validation-record) Â· [Troubleshooting](#troubleshooting)
+[Architecture](#architecture) · [Run locally](#run-locally) · [Docker](#docker-offline-dependency-build) · [Azure setup](#azure-devops-and-aks-setup) · [Validation](#validation-record) · [Troubleshooting](#troubleshooting)
 
 </div>
 
@@ -82,26 +82,26 @@ Both YAML pipelines have `trigger: none` and `pr: none`. No GitHub Actions workf
 
 ```text
 quickcart-cloud-native-devops/
-â”œâ”€â”€ README.md                         # Project documentation
-â”œâ”€â”€ docs/
-â”‚   â””â”€â”€ storefront-preview.png        # Illustrative UI preview
-â””â”€â”€ QuickCart/                        # Application/build context
-    â”œâ”€â”€ app.py                        # Flask backend, HTML/CSS/SVG/JS
-    â”œâ”€â”€ requirements.txt              # Runtime dependencies
-    â”œâ”€â”€ requirements-dev.txt          # Test dependencies
-    â”œâ”€â”€ pytest.ini                    # Pytest discovery settings
-    â”œâ”€â”€ tests/
-    â”‚   â””â”€â”€ test_app.py               # Original regression tests
-    â”œâ”€â”€ Dockerfile                    # Offline dependency installation
-    â”œâ”€â”€ .dockerignore                 # Allowed files in Docker context
-    â”œâ”€â”€ .gitignore                    # Generated and sensitive file exclusions
-    â”œâ”€â”€ README.md                     # Application quick-start guide
-    â”œâ”€â”€ k8s/
-    â”‚   â”œâ”€â”€ deployment.yaml           # Two replicas, rolling update and probes
-    â”‚   â””â”€â”€ service.yaml              # External service: 80 -> 8000
-    â””â”€â”€ pipelines/
-        â”œâ”€â”€ ci.yml                    # Tests, wheelhouse, Docker and ACR
-        â””â”€â”€ cd-aks.yml                # Manual, parameterized AKS deployment
+├── README.md                         # Project documentation
+├── docs/
+│   └── storefront-preview.png        # Illustrative UI preview
+└── QuickCart/                        # Application/build context
+    ├── app.py                        # Flask backend, HTML/CSS/SVG/JS
+    ├── requirements.txt              # Runtime dependencies
+    ├── requirements-dev.txt          # Test dependencies
+    ├── pytest.ini                    # Pytest discovery settings
+    ├── tests/
+    │   └── test_app.py               # Original regression tests
+    ├── Dockerfile                    # Offline dependency installation
+    ├── .dockerignore                 # Allowed files in Docker context
+    ├── .gitignore                    # Generated and sensitive file exclusions
+    ├── README.md                     # Application quick-start guide
+    ├── k8s/
+    │   ├── deployment.yaml           # Two replicas, rolling update and probes
+    │   └── service.yaml              # External service: 80 -> 8000
+    └── pipelines/
+        ├── ci.yml                    # Tests, wheelhouse, Docker and ACR
+        └── cd-aks.yml                # Manual, parameterized AKS deployment
 ```
 
 `wheelhouse/`, `.venv/`, test output and caches are generated locally and are intentionally not committed. All path-sensitive CI/CD steps use `$(Build.SourcesDirectory)/QuickCart` when the entire repository is checked out. The Azure pipeline YAML files live in the nested directory, not at repository root.
@@ -141,7 +141,7 @@ cd quickcart-cloud-native-devops/QuickCart
 
 ### 2. Create an isolated Python environment
 
-**Windows â€” Git Bash**
+**Windows — Git Bash**
 
 ```bash
 python -m venv .venv
@@ -434,17 +434,17 @@ Work on a separate branch, run regression tests and review the diff before openi
 
 ## References
 
-- [Azure Pipelines â€” Python pip authentication](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/package/pip-authenticate?view=azure-devops)
-- [Azure Artifacts â€” feed permissions](https://learn.microsoft.com/en-us/azure/devops/artifacts/feeds/feed-permissions)
+- [Azure Pipelines — Python pip authentication](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/package/pip-authenticate?view=azure-devops)
+- [Azure Artifacts — feed permissions](https://learn.microsoft.com/en-us/azure/devops/artifacts/feeds/feed-permissions)
 - [AKS and ACR integration](https://learn.microsoft.com/en-us/azure/aks/cluster-container-registry-integration)
-- [Kubernetes â€” liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
-- [Docker â€” bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
+- [Kubernetes — liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
+- [Docker — bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
 
 ---
 
 <div align="center">
 
-**QuickCart Â· From storefront design to container delivery**
+**QuickCart · From storefront design to container delivery**
 
 Built for learning, validated locally, ready for further cloud integration testing.
 
