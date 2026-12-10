@@ -1,29 +1,64 @@
+
 apiVersion: apps/v1
 kind: Deployment
+
 metadata:
   name: quickcart-web
+
 spec:
-  replicas: 2                                # always keep 2 pods running
+  replicas: 2
+
   selector:
-    matchLabels: { app: quickcart-web }      # this Deployment manages pods with this label
+    matchLabels:
+      app: quickcart-web
+
   strategy:
     type: RollingUpdate
-    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # zero downtime: add 1 new pod before removing an old one
-  template:                                  # the pod blueprint
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
     metadata:
-      labels: { app: quickcart-web }         # the Service finds pods by this label
+      labels:
+        app: quickcart-web
+
     spec:
       containers:
         - name: web
-          image: IMAGE_PLACEHOLDER           # the pipeline replaces this with acrquickcart.azurecr.io/quickcart-web:<tag>
+          image: IMAGE_PLACEHOLDER
+
           ports:
-            - containerPort: 8000            # gunicorn listens here (see Dockerfile)
+            - containerPort: 8000
+
           resources:
-            requests: { cpu: 100m, memory: 128Mi }   # guaranteed minimum
-            limits:   { cpu: 500m, memory: 256Mi }   # maximum allowed
-          readinessProbe:                    # "ready to receive traffic?"
-            httpGet: { path: /health, port: 8000 }
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            timeoutSeconds: 5
+            periodSeconds: 10
+            failureThreshold: 12
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            timeoutSeconds: 5
             periodSeconds: 5
-          livenessProbe:                     # "still alive? if not, restart"
-            httpGet: { path: /health, port: 8000 }
-            initialDelaySeconds: 10
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 5

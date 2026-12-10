@@ -1,5 +1,5 @@
 
-# QuickCart CI: Test → Build Docker Image → Push to ACR
+# QuickCart Continuous Integration
 
 trigger: none
 pr: none
@@ -11,12 +11,10 @@ variables:
   acrName: quickcartacreas2026
   imageRepo: quickcart-web
   imageTag: $(Build.BuildId)
+  appDirectory: $(Build.SourcesDirectory)/QuickCart
 
 stages:
 
-  # ==========================================
-  # STAGE 1: TEST
-  # ==========================================
   - stage: Test
     displayName: Unit Tests
 
@@ -38,7 +36,7 @@ stages:
               artifactFeeds: 'QuickCart/quickcart-python'
 
           - script: |
-              set -e
+              set -euo pipefail
 
               python -m pip install \
                 -r requirements.txt \
@@ -46,19 +44,21 @@ stages:
 
               python -m pytest tests \
                 --junitxml=test-results.xml
+
             displayName: Install Dependencies and Run Tests
+            workingDirectory: '$(appDirectory)'
 
           - task: PublishTestResults@2
             displayName: Publish Unit Test Results
             condition: succeededOrFailed()
             inputs:
+              testResultsFormat: JUnit
               testResultsFiles: 'test-results.xml'
+              searchFolder: '$(appDirectory)'
               testRunTitle: 'QuickCart Unit Tests'
               failTaskOnFailedTests: true
+              failTaskOnMissingResultsFile: true
 
-  # ==========================================
-  # STAGE 2: BUILD AND PUSH
-  # ==========================================
   - stage: BuildPush
     displayName: Build and Push Docker Image
     dependsOn: Test
@@ -81,72 +81,53 @@ stages:
             inputs:
               artifactFeeds: 'QuickCart/quickcart-python'
 
-          # Download dependencies into wheelhouse
           - script: |
-              set -e
-
-              cd "$(Build.SourcesDirectory)"
+              set -euo pipefail
 
               mkdir -p wheelhouse
 
               python -m pip download \
-                --dest "$(Build.SourcesDirectory)/wheelhouse" \
+                --only-binary=:all: \
+                --dest wheelhouse \
                 -r requirements.txt
 
-              echo "Downloaded dependencies:"
               ls -lh wheelhouse/
 
               if [ -z "$(ls -A wheelhouse)" ]; then
                 echo "ERROR: Wheelhouse is empty"
                 exit 1
               fi
-            displayName: Download Python Dependencies
 
-          # Build and Push in the SAME JOB
+            displayName: Download Python Dependencies
+            workingDirectory: '$(appDirectory)'
+
           - task: AzureCLI@2
             displayName: Build and Push Image to ACR
+
             inputs:
               azureSubscription: sc-quickcart
               scriptType: bash
               scriptLocation: inlineScript
+              workingDirectory: '$(appDirectory)'
+
               inlineScript: |
                 set -euo pipefail
 
-                cd "$(Build.SourcesDirectory)"
-
                 IMAGE="$(acrName).azurecr.io/$(imageRepo):$(imageTag)"
 
-                echo "=================================="
-                echo "Checking wheelhouse"
-                echo "=================================="
-
+                echo "Checking Python dependencies"
                 ls -lh wheelhouse/
 
-                echo "=================================="
-                echo "Logging into Azure Container Registry"
-                echo "=================================="
+                echo "Authenticating to ACR"
+                az acr login --name "$(acrName)"
 
-                az acr login --name $(acrName)
-
-                echo "=================================="
-                echo "Building Docker Image: $IMAGE"
-                echo "=================================="
-
+                echo "Building image: $IMAGE"
                 docker build -t "$IMAGE" .
 
-                echo "=================================="
-                echo "Verifying Docker Image"
-                echo "=================================="
-
+                echo "Verifying Docker image"
                 docker images "$IMAGE"
 
-                echo "=================================="
-                echo "Pushing Image to ACR"
-                echo "=================================="
-
+                echo "Publishing image to ACR"
                 docker push "$IMAGE"
 
-                echo "=================================="
-                echo "SUCCESS: Image pushed to ACR"
-                echo "$IMAGE"
-                echo "=================================="
+                echo "Successfully published: $IMAGE"

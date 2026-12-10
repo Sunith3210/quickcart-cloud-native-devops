@@ -1,3 +1,6 @@
+
+# QuickCart Continuous Deployment
+
 trigger: none
 pr: none
 
@@ -5,6 +8,7 @@ parameters:
   - name: imageTag
     displayName: Image tag to deploy (CI build ID)
     type: string
+
   - name: environment
     displayName: Target environment
     type: string
@@ -15,48 +19,112 @@ parameters:
 
 variables:
   acrName: quickcartacreas2026
+  imageRepo: quickcart-web
   aksRg: rg-aks-lab
   aksName: aks-quickcart
   namespace: quickcart-${{ parameters.environment }}
+  appDirectory: $(Build.SourcesDirectory)/QuickCart
 
 pool:
   vmImage: ubuntu-latest
 
 stages:
+
   - stage: Deploy
-    displayName: Deploy ${{ parameters.imageTag }} to ${{ parameters.environment }}
+    displayName: Deploy to ${{ parameters.environment }}
+
     jobs:
       - deployment: DeployToAKS
         environment: aks-${{ parameters.environment }}
+
         strategy:
           runOnce:
             deploy:
               steps:
-                - checkout: self          # deployment jobs don't check out code automatically
+
+                - download: none
+
+                - checkout: self
 
                 - task: AzureCLI@2
-                  displayName: kubectl apply
+                  displayName: Deploy Application to AKS
+
                   inputs:
                     azureSubscription: sc-quickcart
                     scriptType: bash
                     scriptLocation: inlineScript
+                    workingDirectory: '$(appDirectory)'
+
                     inlineScript: |
-                      set -e
-                      IMAGE=$(acrName).azurecr.io/quickcart-web:${{ parameters.imageTag }}
-                      echo "Deploying $IMAGE to namespace $(namespace)"
+                      set -euo pipefail
 
-                      # 1. Make sure the image exists before touching the cluster
-                      az acr repository show --name $(acrName) --image quickcart-web:${{ parameters.imageTag }} > /dev/null
+                      if [[ ! "$IMAGE_TAG" =~ ^[0-9]+$ ]]; then
+                        echo "ERROR: Enter a valid numeric CI Build ID"
+                        exit 1
+                      fi
 
-                      # 2. Connect to AKS
-                      az aks get-credentials -g $(aksRg) -n $(aksName) --overwrite-existing
-                      kubelogin convert-kubeconfig -l azurecli || true   # needed only for Entra-ID-enabled clusters
+                      IMAGE="$(acrName).azurecr.io/$(imageRepo):${IMAGE_TAG}"
 
-                      # 3. Deploy
-                      kubectl create namespace $(namespace) --dry-run=client -o yaml | kubectl apply -f -
-                      sed "s|IMAGE_PLACEHOLDER|$IMAGE|" k8s/deployment.yaml | kubectl apply -n $(namespace) -f -   # Deployment (with the chosen image tag)
-                      kubectl apply -n $(namespace) -f k8s/service.yaml                                         # Service (public IP)
+                      echo "Target namespace: $NAMESPACE"
+                      echo "Container image: $IMAGE"
 
-                      # 4. Wait for the rollout — fail the pipeline if pods don't become Ready
-                      kubectl rollout status deployment/quickcart-web -n $(namespace) --timeout=180s
-                      kubectl get pods,svc -n $(namespace) -o wide
+                      echo "Checking image availability"
+
+                      az acr repository show \
+                        --name "$(acrName)" \
+                        --image "$(imageRepo):${IMAGE_TAG}" \
+                        --output none
+
+                      echo "Connecting to AKS"
+
+                      az aks get-credentials \
+                        --resource-group "$(aksRg)" \
+                        --name "$(aksName)" \
+                        --overwrite-existing
+
+                      ENTRA_ENABLED=$(az aks show \
+                        --resource-group "$(aksRg)" \
+                        --name "$(aksName)" \
+                        --query "aadProfile.managed" \
+                        --output tsv)
+
+                      if [ "$ENTRA_ENABLED" = "true" ]; then
+                        command -v kubelogin
+                        kubelogin convert-kubeconfig -l azurecli
+                      fi
+
+                      echo "Creating target namespace"
+
+                      kubectl create namespace "$NAMESPACE" \
+                        --dry-run=client -o yaml | kubectl apply -f -
+
+                      echo "Rendering deployment manifest"
+
+                      sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" \
+                        k8s/deployment.yaml \
+                        > /tmp/quickcart-deployment.yaml
+
+                      kubectl apply \
+                        -n "$NAMESPACE" \
+                        -f /tmp/quickcart-deployment.yaml
+
+                      kubectl apply \
+                        -n "$NAMESPACE" \
+                        -f k8s/service.yaml
+
+                      echo "Monitoring application rollout"
+
+                      kubectl rollout status \
+                        deployment/quickcart-web \
+                        -n "$NAMESPACE" \
+                        --timeout=300s
+
+                      kubectl get pods,svc \
+                        -n "$NAMESPACE" \
+                        -o wide
+
+                      echo "Deployment completed successfully"
+
+                  env:
+                    IMAGE_TAG: ${{ parameters.imageTag }}
+                    NAMESPACE: $(namespace)
